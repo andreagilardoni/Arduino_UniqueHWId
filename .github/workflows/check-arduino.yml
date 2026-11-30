@@ -22,6 +22,7 @@ jobs:
         uses: arduino/arduino-lint-action@v3
         with:
           compliance: specification
-          library-manager: update
+          # The library is not published in the Library Manager index
+          library-manager: false
           # Always use this setting for official repositories. Remove for 3rd party projects.
           official: true
