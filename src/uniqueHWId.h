@@ -31,5 +31,5 @@ public:
 private:
     secureId _sId;
     networkId _nId;
-    bool _init;
+    bool _init = false;
 };

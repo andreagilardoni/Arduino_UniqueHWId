@@ -1,7 +1,7 @@
-cmake_minimum_required(VERSION 3.5)
-project(testArduinoCloudUtils)
+cmake_minimum_required(VERSION 3.14)
+project(testArduinoUniqueHWId)
 
-Include(FetchContent)
+include(FetchContent)
 
 FetchContent_Declare(
   Catch2
@@ -9,9 +9,14 @@ FetchContent_Declare(
   GIT_TAG        v3.4.0
 )
 
-FetchContent_MakeAvailable(Catch2)
+# Arduino_CloudUtils provides the HEX and SHA256 helpers used by the library
+FetchContent_Declare(
+  Arduino_CloudUtils
+  GIT_REPOSITORY https://github.com/arduino-libraries/Arduino_CloudUtils.git
+  GIT_TAG        1.2.0
+)
 
-set(TEST_TARGET ${CMAKE_PROJECT_NAME})
+FetchContent_MakeAvailable(Catch2 Arduino_CloudUtils)
 
 ##########################################################################
 
@@ -19,33 +24,53 @@ set(CMAKE_CXX_STANDARD 11)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-include_directories(../../src)
+set(CLOUDUTILS_SRC ${arduino_cloudutils_SOURCE_DIR}/src)
 
 set(TEST_SRCS
-  src/lzss/test_decoder.cpp
-  src/crc32/test_crc32.cpp
-  src/crc16/test_crc16.cpp
-  src/sha256/test_sha256.cpp
-  src/hex/test_hex.cpp
+  src/test_uniqueHWId.cpp
 )
 
 set(TEST_DUT_SRCS
-  ../../src/crc/crc32.cpp
-  ../../src/crc/crc16.cpp
-  ../../src/sha256/sha2.c
-  ../../src/hex/chex.h
+  ../../src/microId.cpp
+  ../../src/networkId.cpp
+  ../../src/secureId.cpp
+  ../../src/uniqueHWId.cpp
+)
+
+set(TEST_DEPS_SRCS
+  ${CLOUDUTILS_SRC}/hex/hex.cpp
+  ${CLOUDUTILS_SRC}/sha256/sha2.c
+)
+
+set(TEST_STUB_SRCS
+  src/mock/mock.cpp
 )
 
 ##########################################################################
 
 add_compile_definitions(HOST)
-add_compile_options(-Wall -Wextra -Wpedantic -Werror)
-add_compile_options(-Wno-cast-function-type)
 
-set(CMAKE_C_FLAGS   ${CMAKE_C_FLAGS}   "--coverage")
-set(CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS} "--coverage -Wno-deprecated-copy")
+set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} --coverage")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage")
 
-add_executable( ${TEST_TARGET} ${TEST_SRCS} ${TEST_DUT_SRCS} )
-target_compile_definitions( ${TEST_TARGET} PUBLIC SOURCE_DIR="${CMAKE_SOURCE_DIR}" )
+set_source_files_properties(${TEST_SRCS} ${TEST_DUT_SRCS} ${TEST_STUB_SRCS}
+  PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror"
+)
 
-target_link_libraries( ${TEST_TARGET} Catch2WithMain )
+# The library selects its implementation with the board macro, so every
+# supported hardware path is built as a separate test executable.
+function(add_board_test name board_define)
+  set(target test${name})
+  add_executable(${target} ${TEST_SRCS} ${TEST_DUT_SRCS} ${TEST_DEPS_SRCS} ${TEST_STUB_SRCS})
+  target_compile_definitions(${target} PRIVATE ${board_define})
+  target_include_directories(${target} PRIVATE
+    ../../src
+    src/mock
+    ${CLOUDUTILS_SRC}
+  )
+  target_link_libraries(${target} Catch2WithMain)
+endfunction()
+
+add_board_test(PortentaH7 ARDUINO_PORTENTA_H7_M7)
+add_board_test(PortentaC33 ARDUINO_PORTENTA_C33)
+add_board_test(NanoRP2040Connect ARDUINO_NANO_RP2040_CONNECT)

@@ -42,3 +42,4 @@ _deps
 extras/test/bin/
 extras/test/DartConfiguration.tcl
 extras/test/Makefile
+extras/test/build/
